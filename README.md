@@ -21,7 +21,11 @@ how an AI assistant can operate EV charging infrastructure through MCP.
 - **Offline detection:** every message updates `last_seen`. A charger is offline when it's
   disconnected or silent for 3 heartbeat intervals, which catches half-open sockets that never close.
 - **Simulator:** five chargers on the JDK WebSocket client. CP-004 goes silent after 40 s without
-  closing its socket, and CP-005 reports `Faulted / GroundFailure`.
+  closing its socket, and CP-005 reports `Faulted / GroundFailure`. Chargers start and end sessions
+  on their own. After a remote stop a charger stays idle (the driver has left), so the stop is visible.
+- **Dashboard:** server-rendered operator view at `/` with live status, offline flags and a Stop button
+  per session. Charger IDs come from the charger itself, so all output is escaped and the Stop button
+  reads its URL from a `data-path` attribute instead of building JavaScript from charger data.
 - **MCP server** (`list_chargers`, `list_offline_chargers`, `list_sessions`, `remote_stop_session`):
   a thin adapter over the REST API, so the AI sees what operators see and goes through the same rules.
   The stop tool is marked destructive, so the client asks a human before running it.
@@ -31,7 +35,7 @@ how an AI assistant can operate EV charging infrastructure through MCP.
 Requires Java 25 (Micronaut 5).
 
 ```sh
-./gradlew test        # OCPP flow test over a real WebSocket
+./gradlew test        # OCPP flow + dashboard escaping tests, over a real WebSocket
 ./gradlew shadowJar   # jar used by the MCP server
 ./gradlew run         # CSMS + simulator + dashboard on http://localhost:8080
 ```
@@ -43,8 +47,14 @@ Then open Claude Code in this folder. `.mcp.json` registers both MCP servers. Tr
 - "Stop the session on CP-002." (asks for confirmation first)
 - `/qa`: exploratory QA of the dashboard with Playwright MCP, cross-checked against the backend tools
 
+![Dashboard](.playwright-mcp/qa-dashboard.png)
+
 ## AI workflow in this repo
 
 - `CLAUDE.md`: commands, layout and rules for the assistant (e.g. stdout belongs to MCP)
 - `.claude/commands/qa.md`: a repeatable QA routine combining two MCP servers
 - `.claude/settings.json`: a Stop hook that runs the tests, so the assistant can't finish with failing tests
+
+The first `/qa` run passed every check against the backend and also flagged a stored XSS: a charger ID
+with a quote could break out of the Stop button's inline script. It's fixed, and `DashboardTest`
+connects a charger named `Q'X` to keep it fixed.

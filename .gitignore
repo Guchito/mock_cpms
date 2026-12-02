@@ -14,3 +14,6 @@ build/
 # Tooling
 .idea/
 .DS_Store
+# Playwright MCP output (keep only the README screenshot)
+.playwright-mcp/*
+!.playwright-mcp/qa-dashboard.png
