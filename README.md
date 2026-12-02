@@ -1,0 +1,50 @@
+# Mock CPMS: OCPP + MCP in Kotlin
+
+A small Charge Point Management System built to learn Kotlin, Micronaut and Exposed, and to explore
+how an AI assistant can operate EV charging infrastructure through MCP.
+
+```
+ simulated chargers ──OCPP 1.6J / WebSocket──▶  Micronaut CSMS ──Exposed──▶ H2
+ (CP-001 … CP-005)                                   │
+                                          REST API + HTML dashboard
+                                             ▲                ▲
+                                   Kotlin MCP server    Playwright MCP
+                                             ▲                ▲
+                                             └── Claude Code ─┘
+```
+
+## What it does
+
+- **CSMS:** accepts OCPP-J connections at `/ocpp/{chargerId}` (subprotocol `ocpp1.6`) and handles
+  BootNotification, Heartbeat, StatusNotification, Authorize, Start/StopTransaction and MeterValues.
+  It can push RemoteStopTransaction back down the open socket.
+- **Offline detection:** every message updates `last_seen`. A charger is offline when it's
+  disconnected or silent for 3 heartbeat intervals, which catches half-open sockets that never close.
+- **Simulator:** five chargers on the JDK WebSocket client. CP-004 goes silent after 40 s without
+  closing its socket, and CP-005 reports `Faulted / GroundFailure`.
+- **MCP server** (`list_chargers`, `list_offline_chargers`, `list_sessions`, `remote_stop_session`):
+  a thin adapter over the REST API, so the AI sees what operators see and goes through the same rules.
+  The stop tool is marked destructive, so the client asks a human before running it.
+
+## Run it
+
+Requires Java 25 (Micronaut 5).
+
+```sh
+./gradlew test        # OCPP flow test over a real WebSocket
+./gradlew shadowJar   # jar used by the MCP server
+./gradlew run         # CSMS + simulator + dashboard on http://localhost:8080
+```
+
+Then open Claude Code in this folder. `.mcp.json` registers both MCP servers. Try:
+
+- "Which chargers are offline or faulted, and do any of them have an active session?"
+- "How much energy has each active session delivered so far?"
+- "Stop the session on CP-002." (asks for confirmation first)
+- `/qa`: exploratory QA of the dashboard with Playwright MCP, cross-checked against the backend tools
+
+## AI workflow in this repo
+
+- `CLAUDE.md`: commands, layout and rules for the assistant (e.g. stdout belongs to MCP)
+- `.claude/commands/qa.md`: a repeatable QA routine combining two MCP servers
+- `.claude/settings.json`: a Stop hook that runs the tests, so the assistant can't finish with failing tests

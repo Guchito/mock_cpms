@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "cpms": {
+      "command": "/opt/homebrew/opt/openjdk@25/bin/java",
+      "args": ["-cp", "build/libs/cpms-0.1-all.jar", "com.guchi.mcp.McpServerKt"],
+      "env": { "CPMS_URL": "http://localhost:8080" }
+    },
+    "playwright": {
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@0.0.86"]
+    }
+  }
+}
