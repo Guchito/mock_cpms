@@ -67,6 +67,27 @@ class OcppFlowTest(private val server: EmbeddedServer) {
         charger.close()
     }
 
+    @Test
+    fun `the CSMS can start a session remotely`() {
+        var startFor: String? = null
+        val charger = OcppClient("ws://localhost:${server.port}/ocpp/TEST-2") { action, payload ->
+            if (action != "RemoteStartTransaction") throw OcppError("NotImplemented", action)
+            startFor = payload["idTag"]!!.jsonPrimitive.content
+            obj("status" to "Accepted")
+        }
+        charger.call("BootNotification", obj("chargePointVendor" to "Test", "chargePointModel" to "T1"))
+
+        val start = post("/api/chargers/TEST-2/start?idTag=TAG-9")
+        assertEquals("Accepted", Json.parseToJsonElement(start).jsonObject["status"]!!.jsonPrimitive.content)
+        assertEquals("TAG-9", startFor)
+
+        // A charger that isn't connected can't be reached.
+        val missing = post("/api/chargers/NOPE/start")
+        assertEquals("NotConnected", Json.parseToJsonElement(missing).jsonObject["status"]!!.jsonPrimitive.content)
+
+        charger.close()
+    }
+
     private fun get(path: String) = http.send(
         HttpRequest.newBuilder(URI("http://localhost:${server.port}$path")).build(),
         HttpResponse.BodyHandlers.ofString(),

@@ -82,6 +82,32 @@ fun main() {
     }
 
     server.addTool(
+        name = "remote_start_session",
+        description = "Start a charging session by sending OCPP RemoteStartTransaction. The charger answers Accepted or " +
+            "Rejected (e.g. faulted or already charging); the session appears in list_sessions a moment after Accepted.",
+        inputSchema = ToolSchema(
+            properties = buildJsonObject {
+                putJsonObject("charger_id") { put("type", "string") }
+                putJsonObject("id_tag") {
+                    put("type", "string")
+                    put("description", "RFID tag to charge on. Defaults to REMOTE.")
+                }
+            },
+            required = listOf("charger_id"),
+        ),
+        toolAnnotations = ToolAnnotations(readOnlyHint = false, destructiveHint = false),
+    ) { call ->
+        val chargerId = call.arguments?.get("charger_id")?.jsonPrimitive?.content
+        val idTag = call.arguments?.get("id_tag")?.jsonPrimitive?.content ?: "REMOTE"
+        if (chargerId == null) {
+            error("charger_id (string) is required")
+        } else {
+            val enc = { v: String -> URLEncoder.encode(v, Charsets.UTF_8) }
+            request("POST", "/api/chargers/${enc(chargerId)}/start?idTag=${enc(idTag)}")
+        }
+    }
+
+    server.addTool(
         name = "remote_stop_session",
         description = "Stop a charging session by sending OCPP RemoteStopTransaction to the charger. This affects a real driver.",
         inputSchema = ToolSchema(

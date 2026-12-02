@@ -39,6 +39,11 @@ class ApiController(
     fun sessions(@QueryValue(defaultValue = "false") active: Boolean): String =
         JsonArray(sessionRows(active)).toString()
 
+    // Accepted only means the charger will try: the session exists once it sends StartTransaction.
+    @Post("/api/chargers/{chargerId}/start", produces = [MediaType.APPLICATION_JSON])
+    fun start(chargerId: String, @QueryValue(defaultValue = "REMOTE") idTag: String): String =
+        connections.remoteStart(chargerId, idTag).toString()
+
     @Post("/api/chargers/{chargerId}/sessions/{transactionId}/stop", produces = [MediaType.APPLICATION_JSON])
     fun stop(chargerId: String, transactionId: Int): String =
         connections.remoteStop(chargerId, transactionId).toString()

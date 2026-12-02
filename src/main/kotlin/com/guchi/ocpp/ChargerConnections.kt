@@ -51,6 +51,9 @@ class ChargerConnections {
         }
     }
 
+    fun remoteStart(chargerId: String, idTag: String): JsonObject =
+        call(chargerId, "RemoteStartTransaction", obj("connectorId" to 1, "idTag" to idTag))
+
     fun remoteStop(chargerId: String, transactionId: Int): JsonObject =
         call(chargerId, "RemoteStopTransaction", obj("transactionId" to transactionId))
 }

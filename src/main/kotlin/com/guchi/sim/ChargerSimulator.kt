@@ -47,12 +47,20 @@ class SimulatedCharger(private val id: String, url: String, private val behaviou
     private val log = LoggerFactory.getLogger(javaClass)
 
     @Volatile private var stopRequested = false
+    @Volatile private var startRequested: String? = null // idTag from RemoteStartTransaction
     private var remotelyStopped = false // a remotely stopped charger stays idle, so the stop is visible in demos
     private var transactionId: Int? = null
     private var meterWh = Random.nextInt(100_000, 900_000)
 
     private val client = OcppClient(url) { action, payload ->
         when (action) {
+            "RemoteStartTransaction" ->
+                if (behaviour == Behaviour.FAULTED || transactionId != null || startRequested != null) {
+                    obj("status" to "Rejected")
+                } else {
+                    startRequested = payload["idTag"]!!.jsonPrimitive.content
+                    obj("status" to "Accepted")
+                }
             "RemoteStopTransaction" ->
                 if (payload["transactionId"]?.jsonPrimitive?.int == transactionId) {
                     stopRequested = true
@@ -81,7 +89,13 @@ class SimulatedCharger(private val id: String, url: String, private val behaviou
 
             val tx = transactionId
             if (tx == null) {
-                if (!remotelyStopped && Random.nextInt(15) == 0) startSession()
+                val remoteTag = startRequested
+                if (remoteTag != null) {
+                    startRequested = null
+                    startSession(remoteTag)
+                } else if (!remotelyStopped && Random.nextInt(15) == 0) {
+                    startSession()
+                }
             } else {
                 meterWh += 6 // ~22 kW is about 6 Wh per second
                 if (second % 5 == 0) meterValues(tx)
@@ -92,8 +106,7 @@ class SimulatedCharger(private val id: String, url: String, private val behaviou
         log.error("{} crashed", id, e)
     }
 
-    private fun startSession() {
-        val idTag = "TAG-" + Random.nextInt(1000, 9999)
+    private fun startSession(idTag: String = "TAG-" + Random.nextInt(1000, 9999)) {
         status("Preparing")
         val auth = client.call("Authorize", obj("idTag" to idTag))
         if (auth["idTagInfo"]?.jsonObject?.get("status")?.jsonPrimitive?.content != "Accepted") return
