@@ -47,6 +47,7 @@ class SimulatedCharger(private val id: String, url: String, private val behaviou
     private val log = LoggerFactory.getLogger(javaClass)
 
     @Volatile private var stopRequested = false
+    private var remotelyStopped = false // a remotely stopped charger stays idle, so the stop is visible in demos
     private var transactionId: Int? = null
     private var meterWh = Random.nextInt(100_000, 900_000)
 
@@ -80,7 +81,7 @@ class SimulatedCharger(private val id: String, url: String, private val behaviou
 
             val tx = transactionId
             if (tx == null) {
-                if (Random.nextInt(15) == 0) startSession()
+                if (!remotelyStopped && Random.nextInt(15) == 0) startSession()
             } else {
                 meterWh += 6 // ~22 kW is about 6 Wh per second
                 if (second % 5 == 0) meterValues(tx)
@@ -120,6 +121,7 @@ class SimulatedCharger(private val id: String, url: String, private val behaviou
     private fun stopSession(tx: Int, reason: String) {
         client.call("StopTransaction", obj("transactionId" to tx, "meterStop" to meterWh, "timestamp" to now(), "reason" to reason))
         transactionId = null
+        remotelyStopped = reason == "Remote"
         stopRequested = false
         status("Finishing")
         status("Available")
